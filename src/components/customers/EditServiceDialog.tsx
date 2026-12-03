@@ -31,6 +31,7 @@ import { ProductSelectorDialog } from "@/components/deals/ProductSelectorDialog"
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentProfile } from "@/lib/tenant-utils";
 import { useToast } from "@/hooks/use-toast";
+import { useConfirm } from "@/hooks/useConfirm";
 import { upsertServiceContract } from "@/lib/contracts";
 import { ContractFields, ContractForm, contractFormFrom, contractMonths, emptyContractForm } from "./ContractFields";
 
@@ -46,6 +47,7 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
   const { updateDeal, fetchDeals } = useDeals();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [confirm, confirmDialog] = useConfirm();
   const [contract, setContract] = useState<ContractForm>(emptyContractForm());
   const [loading, setLoading] = useState(false);
   const [showProductSelector, setShowProductSelector] = useState(false);
@@ -140,6 +142,29 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
   const recurringTotal = selectedProducts
     .filter((p) => p.product?.is_recurring)
     .reduce((sum, p) => sum + p.unit_price * p.quantity - p.discount_amount, 0);
+
+  // Exclui o serviço inteiro (o banco leva o contrato junto e recalcula a mensalidade do cliente)
+  const handleDelete = async () => {
+    const ok = await confirm({
+      title: "Excluir este serviço?",
+      description: "O contrato ligado a ele também será excluído e a mensalidade do cliente será recalculada. Não dá para desfazer.",
+      confirmLabel: "Excluir",
+      destructive: true,
+    });
+    if (!ok) return;
+    setLoading(true);
+    const { error } = await supabase.from("deals").delete().eq("id", deal.id);
+    setLoading(false);
+    if (error) {
+      toast({ title: "Não foi possível excluir o serviço", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Serviço excluído" });
+    ["deals", "contracts", "customers"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
+    fetchDeals();
+    onSuccess?.();
+    onOpenChange(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -357,7 +382,11 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
 
             <ContractFields value={contract} onChange={setContract} start={formData.expected_close_date} />
 
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:gap-0">
+              <Button type="button" variant="outline" className="text-destructive hover:text-destructive sm:mr-auto" onClick={handleDelete} disabled={loading}>
+                <Trash2 className="mr-1 h-4 w-4" />
+                Excluir serviço
+              </Button>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
@@ -368,6 +397,8 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
           </form>
         </DialogContent>
       </Dialog>
+
+      {confirmDialog}
 
       <ProductSelectorDialog
         open={showProductSelector}

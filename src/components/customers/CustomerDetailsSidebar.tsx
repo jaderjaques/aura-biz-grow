@@ -604,10 +604,10 @@ export function CustomerDetailsSidebar({
                                 variant="outline"
                                 size="sm"
                                 className="h-7 px-2 text-destructive hover:text-destructive"
-                                aria-label="Excluir serviço"
                                 onClick={() => deleteService(deal)}
                               >
-                                <Trash2 className="h-3 w-3" />
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Excluir
                               </Button>
                             </div>
                           </div>
