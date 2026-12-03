@@ -15,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PercentInput } from "@/components/ui/percent-input";
 import {
   Select,
   SelectContent,
@@ -425,11 +426,10 @@ export function NewDealDialog({ open, onOpenChange, onSubmit, lead }: NewDealDia
                             <div className="grid grid-cols-2 gap-2 mt-2">
                               <div>
                                 <Label className="text-xs">Desconto (%)</Label>
-                                <Input
-                                  type="number"
+                                <PercentInput
                                   max={isAdmin ? 100 : (Number(item.product.max_discount_percent) || 100)}
-                                  value={item.discount_percent.toFixed(2)}
-                                  onChange={(e) => updateDiscountPercent(index, e.target.value)}
+                                  value={item.discount_percent}
+                                  onChange={(v) => updateDiscountPercent(index, v)}
                                   className="h-8"
                                 />
                                 {!isAdmin && (

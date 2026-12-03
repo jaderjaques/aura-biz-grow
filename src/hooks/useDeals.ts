@@ -74,7 +74,7 @@ export function useDeals(customerId?: string) {
 
   // ── Criar ────────────────────────────────────────────────────────────────
   const createMutation = useMutation({
-    mutationFn: async ({ dealData, products }: { dealData: Partial<Deal>; products: SelectedProduct[] }) => {
+    mutationFn: async ({ dealData, products }: { dealData: Partial<Deal>; products: SelectedProduct[]; silent?: boolean }) => {
       const profile = await getCurrentProfile();
 
       let setupValue = 0, recurringValue = 0, discountTotal = 0;
@@ -89,7 +89,7 @@ export function useDeals(customerId?: string) {
       const { data: deal, error: dealError } = await supabase
         .from("deals")
         .insert({
-          ...dealData, stage: "proposta", status: "open",
+          stage: "proposta", status: "open", ...dealData,
           total_value: setupValue + recurringValue,
           setup_value: setupValue, recurring_value: recurringValue,
           discount_total: discountTotal,
@@ -112,8 +112,8 @@ export function useDeals(customerId?: string) {
       }
       return deal;
     },
-    onSuccess: (deal) => {
-      toast({ title: "Proposta criada!", description: `${deal.deal_number} foi criada com sucesso` });
+    onSuccess: (deal, vars) => {
+      if (!vars.silent) toast({ title: "Proposta criada!", description: `${deal.deal_number} foi criada com sucesso` });
       invalidate();
     },
     onError: (error: any) => {
@@ -121,8 +121,8 @@ export function useDeals(customerId?: string) {
     },
   });
 
-  const createDeal = (dealData: Partial<Deal>, products: SelectedProduct[]) =>
-    createMutation.mutateAsync({ dealData, products });
+  const createDeal = (dealData: Partial<Deal>, products: SelectedProduct[], silent = false) =>
+    createMutation.mutateAsync({ dealData, products, silent });
 
   // ── Atualizar ────────────────────────────────────────────────────────────
   const updateMutation = useMutation({

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { format } from "date-fns";
 import {
   Table,
   TableBody,
@@ -17,7 +16,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreVertical, Edit, RefreshCw, Plus, FileText } from "lucide-react";
+import { MoreVertical, Edit, RefreshCw, Plus, FileText, Trash2 } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useToast } from "@/hooks/use-toast";
+import { formatDay, monthsOf } from "@/lib/contracts";
 import { useContracts } from "@/hooks/useCustomers";
 import { ContractWithDetails } from "@/types/customers";
 import { EditContractDialog } from "./EditContractDialog";
@@ -33,6 +36,30 @@ export function CustomerContractsTab({ customerId, customerName }: CustomerContr
 
   const [editingContract, setEditingContract] = useState<ContractWithDetails | null>(null);
   const [showNewService, setShowNewService] = useState(false);
+  const [confirm, confirmDialog] = useConfirm();
+  const { toast } = useToast();
+
+  // Exclui só o contrato; o serviço continua cadastrado (para tirar o serviço, use a aba Serviços)
+  const deleteContract = async (contract: ContractWithDetails) => {
+    const ok = await confirm({
+      title: `Excluir o contrato ${contract.contract_number}?`,
+      description: "O serviço continua cadastrado na aba Serviços; só o contrato é removido. Não dá para desfazer.",
+      confirmLabel: "Excluir contrato",
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from("contracts").delete().eq("id", contract.id);
+    if (error) {
+      toast({
+        title: "Não foi possível excluir o contrato",
+        description: /foreign key|violates/i.test(error.message) ? "Há faturas ou tarefas ligadas a este contrato." : error.message,
+        variant: "destructive",
+      });
+      return;
+    }
+    toast({ title: "Contrato excluído" });
+    fetchContracts();
+  };
 
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat("pt-BR", {
@@ -97,7 +124,7 @@ export function CustomerContractsTab({ customerId, customerName }: CustomerContr
               <TableHead>Título</TableHead>
               <TableHead>MRR</TableHead>
               <TableHead>Ciclo</TableHead>
-              <TableHead>Período</TableHead>
+              <TableHead>Duração e período</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Renovação</TableHead>
               <TableHead className="w-10"></TableHead>
@@ -118,13 +145,15 @@ export function CustomerContractsTab({ customerId, customerName }: CustomerContr
                 </TableCell>
                 <TableCell>
                   <div className="text-sm">
-                    {contract.start_date && format(new Date(contract.start_date), "dd/MM/yyyy")}
-                    {contract.end_date && (
-                      <>
-                        <span className="text-muted-foreground"> → </span>
-                        {format(new Date(contract.end_date), "dd/MM/yyyy")}
-                      </>
-                    )}
+                    <p className="font-medium">
+                      {monthsOf(contract.start_date, contract.end_date) === null
+                        ? "Prazo indeterminado"
+                        : `${monthsOf(contract.start_date, contract.end_date)} meses`}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {formatDay(contract.start_date)}
+                      {contract.end_date && <> → {formatDay(contract.end_date)}</>}
+                    </p>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -155,6 +184,10 @@ export function CustomerContractsTab({ customerId, customerName }: CustomerContr
                         <FileText className="mr-2 h-4 w-4" />
                         Ver Contrato
                       </DropdownMenuItem>
+                      <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => deleteContract(contract)}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Excluir contrato
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </TableCell>
@@ -170,6 +203,8 @@ export function CustomerContractsTab({ customerId, customerName }: CustomerContr
         contract={editingContract}
         onSuccess={() => fetchContracts()}
       />
+
+      {confirmDialog}
 
       <NewServiceDialog
         open={showNewService}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { parseDateOnly } from "@/lib/date-utils";
 import { useNavigate } from "react-router-dom";
@@ -42,6 +43,7 @@ import {
   Plus,
   Calendar,
   Clock,
+  Trash2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CustomerWithDetails, CustomerStatus } from "@/types/customers";
@@ -50,6 +52,10 @@ import { CustomerContractsTab } from "./CustomerContractsTab";
 import { NewServiceDialog } from "./NewServiceDialog";
 import { EditServiceDialog } from "./EditServiceDialog";
 import { useDeals } from "@/hooks/useDeals";
+import { useContracts } from "@/hooks/useCustomers";
+import { useConfirm } from "@/hooks/useConfirm";
+import { useToast } from "@/hooks/use-toast";
+import { termLabel } from "@/lib/contracts";
 import { DealWithDetails } from "@/types/products";
 
 interface CustomerDetailsSidebarProps {
@@ -71,6 +77,10 @@ export function CustomerDetailsSidebar({
   const [showNewService, setShowNewService] = useState(false);
   const [editingService, setEditingService] = useState<DealWithDetails | null>(null);
   const { deals: customerDeals, loading: dealsLoading, fetchDeals } = useDeals(customer?.id);
+  const { contracts: customerContracts } = useContracts(customer?.id);
+  const [confirm, confirmDialog] = useConfirm();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState({
     company_name: "",
     contact_name: "",
@@ -86,6 +96,26 @@ export function CustomerDetailsSidebar({
   });
 
   if (!customer) return null;
+
+  const contractOfDeal = (dealId: string) => customerContracts.find((c) => c.deal_id === dealId);
+
+  // Exclui o serviço e o contrato dele (o banco leva o contrato junto e recalcula a mensalidade do cliente)
+  const deleteService = async (deal: DealWithDetails) => {
+    const ok = await confirm({
+      title: "Excluir este serviço?",
+      description: "O contrato ligado a ele também será excluído e a mensalidade do cliente será recalculada. Não dá para desfazer.",
+      confirmLabel: "Excluir",
+      destructive: true,
+    });
+    if (!ok) return;
+    const { error } = await supabase.from("deals").delete().eq("id", deal.id);
+    if (error) {
+      toast({ title: "Não foi possível excluir o serviço", description: error.message, variant: "destructive" });
+      return;
+    }
+    toast({ title: "Serviço excluído" });
+    ["deals", "contracts", "customers"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
+  };
 
   const startEditing = () => {
     setForm({
@@ -542,6 +572,12 @@ export function CustomerDetailsSidebar({
                                 Pagamento: {deal.payment_terms.toUpperCase()}
                               </p>
                             )}
+                            {contractOfDeal(deal.id) && (
+                              <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                                <FileText className="h-3 w-3 shrink-0" />
+                                {termLabel(contractOfDeal(deal.id)!)}
+                              </p>
+                            )}
                           </div>
                           <div className="flex flex-col items-end gap-2 shrink-0">
                             <div className="text-right">
@@ -554,15 +590,26 @@ export function CustomerDetailsSidebar({
                                 </p>
                               )}
                             </div>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 px-2"
-                              onClick={() => setEditingService(deal)}
-                            >
-                              <Pencil className="h-3 w-3 mr-1" />
-                              Editar
-                            </Button>
+                            <div className="flex gap-1">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2"
+                                onClick={() => setEditingService(deal)}
+                              >
+                                <Pencil className="h-3 w-3 mr-1" />
+                                Editar
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2 text-destructive hover:text-destructive"
+                                aria-label="Excluir serviço"
+                                onClick={() => deleteService(deal)}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
                           </div>
                         </div>
                       </CardContent>
@@ -590,6 +637,8 @@ export function CustomerDetailsSidebar({
         customerName={customer.company_name}
         onSuccess={() => fetchDeals()}
       />
+
+      {confirmDialog}
 
       {editingService && (
         <EditServiceDialog

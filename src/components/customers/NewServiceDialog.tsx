@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PercentInput } from "@/components/ui/percent-input";
 import {
   Select,
   SelectContent,
@@ -27,7 +29,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useProducts } from "@/hooks/useProducts";
 import { useDeals } from "@/hooks/useDeals";
 import { ProductSelectorDialog } from "@/components/deals/ProductSelectorDialog";
-import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import { upsertServiceContract } from "@/lib/contracts";
+import { ContractFields, ContractForm, contractMonths, emptyContractForm } from "./ContractFields";
 
 interface NewServiceDialogProps {
   open: boolean;
@@ -46,14 +50,14 @@ export function NewServiceDialog({
 }: NewServiceDialogProps) {
   const { isAdmin } = useAuth();
   const { createDeal } = useDeals();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [showProductSelector, setShowProductSelector] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<SelectedProduct[]>([]);
-  const [formData, setFormData] = useState({
-    payment_terms: "",
-    expected_close_date: new Date().toISOString().split("T")[0],
-    notes: "",
-  });
+  const today = () => new Date().toLocaleDateString("sv-SE");
+  const [formData, setFormData] = useState({ payment_terms: "", expected_close_date: today(), notes: "" });
+  const [contract, setContract] = useState<ContractForm>(emptyContractForm());
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -122,7 +126,9 @@ export function NewServiceDialog({
     setLoading(true);
     try {
       const productNames = selectedProducts.map((p) => p.product.name).join(" + ");
-      await createDeal(
+      const start = formData.expected_close_date || today();
+      // serviço contratado = proposta já ganha (a mensalidade do cliente é recalculada no banco)
+      const deal = await createDeal(
         {
           title: `Serviços - ${customerName}`,
           description: productNames,
@@ -131,31 +137,34 @@ export function NewServiceDialog({
           status: "won",
           probability: 100,
           payment_terms: formData.payment_terms || null,
-          expected_close_date: formData.expected_close_date || null,
-          actual_close_date: formData.expected_close_date || new Date().toISOString().split("T")[0],
+          expected_close_date: start,
+          actual_close_date: start,
+          closed_at: new Date().toISOString(),
           notes: formData.notes || null,
         } as any,
-        selectedProducts
+        selectedProducts,
+        true,
       );
 
-      // Recalculate and update customer MRR
-      const { data: wonDeals } = await supabase
-        .from("deals")
-        .select("recurring_value")
-        .eq("customer_id", customerId)
-        .eq("status", "won");
-      const totalMRR = (wonDeals || []).reduce((sum, d) => sum + Number(d.recurring_value || 0), 0);
-      await supabase
-        .from("customers")
-        .update({ monthly_value: totalMRR })
-        .eq("id", customerId);
+      try {
+        await upsertServiceContract({
+          customerId, customerName, dealId: deal.id, start, months: contractMonths(contract),
+          autoRenew: contract.auto_renew, paymentDay: parseInt(contract.payment_day) || null,
+          paymentTerms: formData.payment_terms, setup: calculateTotal() - recurringTotal, recurring: recurringTotal,
+        });
+        toast({ title: "Serviço e contrato registrados", description: `${customerName}` });
+      } catch (err: any) {
+        toast({ title: "Serviço salvo, mas o contrato não", description: err.message, variant: "destructive" });
+      }
 
+      ["deals", "contracts", "customers"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
       setSelectedProducts([]);
-      setFormData({ payment_terms: "", expected_close_date: new Date().toISOString().split("T")[0], notes: "" });
+      setFormData({ payment_terms: "", expected_close_date: today(), notes: "" });
+      setContract(emptyContractForm());
       onSuccess?.();
       onOpenChange(false);
     } catch {
-      // handled in hook
+      // erro de criação já avisado pelo hook
     } finally {
       setLoading(false);
     }
@@ -168,7 +177,7 @@ export function NewServiceDialog({
           <DialogHeader>
             <DialogTitle>Adicionar Serviços — {customerName}</DialogTitle>
             <DialogDescription>
-              Registre os serviços contratados diretamente neste cliente.
+              Registre o serviço contratado e o contrato dele (início e duração) neste cliente.
             </DialogDescription>
           </DialogHeader>
 
@@ -244,11 +253,10 @@ export function NewServiceDialog({
                           />
                           <Label htmlFor={`disc-${index}`} className="text-xs font-normal">Aplicar desconto</Label>
                           {item.hasDiscount && (
-                            <Input
-                              type="number" max={isAdmin ? 100 : (Number(item.product.max_discount_percent) || 100)}
-                              placeholder="% desconto"
-                              value={item.discount_percent.toFixed(2)}
-                              onChange={(e) => updateDiscountPercent(index, e.target.value)}
+                            <PercentInput
+                              max={isAdmin ? 100 : (Number(item.product.max_discount_percent) || 100)}
+                              value={item.discount_percent}
+                              onChange={(v) => updateDiscountPercent(index, v)}
                               className="h-7 w-28 ml-2"
                             />
                           )}
@@ -281,7 +289,7 @@ export function NewServiceDialog({
             <Separator />
 
             {/* Condições */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Forma de Pagamento</Label>
                 <Select
@@ -302,7 +310,7 @@ export function NewServiceDialog({
                 </Select>
               </div>
               <div>
-                <Label>Data de Início</Label>
+                <Label>Início do contrato</Label>
                 <Input
                   type="date"
                   value={formData.expected_close_date}
@@ -311,12 +319,14 @@ export function NewServiceDialog({
               </div>
             </div>
 
+            <ContractFields value={contract} onChange={setContract} start={formData.expected_close_date} />
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
               <Button type="submit" disabled={loading || selectedProducts.length === 0}>
-                {loading ? "Salvando..." : "Registrar Serviços"}
+                {loading ? "Salvando..." : "Registrar serviço e contrato"}
               </Button>
             </DialogFooter>
           </form>

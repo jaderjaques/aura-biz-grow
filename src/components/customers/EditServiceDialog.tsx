@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +15,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PercentInput } from "@/components/ui/percent-input";
 import {
   Select,
   SelectContent,
@@ -29,6 +31,8 @@ import { ProductSelectorDialog } from "@/components/deals/ProductSelectorDialog"
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentProfile } from "@/lib/tenant-utils";
 import { useToast } from "@/hooks/use-toast";
+import { upsertServiceContract } from "@/lib/contracts";
+import { ContractFields, ContractForm, contractFormFrom, contractMonths, emptyContractForm } from "./ContractFields";
 
 interface EditServiceDialogProps {
   deal: DealWithDetails;
@@ -41,6 +45,8 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
   const { isAdmin } = useAuth();
   const { updateDeal, fetchDeals } = useDeals();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [contract, setContract] = useState<ContractForm>(emptyContractForm());
   const [loading, setLoading] = useState(false);
   const [showProductSelector, setShowProductSelector] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState<SelectedProduct[]>([]);
@@ -68,6 +74,9 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
         existingId: dp.id, // para saber quais são existentes
       } as any));
       setSelectedProducts(mapped);
+      // contrato ligado a este serviço (duração, renovação, vencimento)
+      (supabase as any).from("contracts").select("start_date, end_date, auto_renew, payment_day").eq("deal_id", deal.id).limit(1).maybeSingle()
+        .then(({ data }: any) => setContract(contractFormFrom(data)));
     }
   }, [open, deal]);
 
@@ -176,7 +185,17 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
         })) as any
       );
 
+      if ((deal as any).customer_id) {
+        await upsertServiceContract({
+          customerId: (deal as any).customer_id, customerName: (deal as any).customer?.company_name || deal.title || "cliente",
+          dealId: deal.id, start: formData.expected_close_date || new Date().toLocaleDateString("sv-SE"), months: contractMonths(contract),
+          autoRenew: contract.auto_renew, paymentDay: parseInt(contract.payment_day) || null,
+          paymentTerms: formData.payment_terms, setup: setupValue, recurring: recurringValue,
+        });
+      }
+
       toast({ title: "Serviço atualizado!", description: "As alterações foram salvas com sucesso." });
+      ["deals", "contracts", "customers"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
       fetchDeals();
       onSuccess?.();
       onOpenChange(false);
@@ -266,12 +285,10 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
                           <Label htmlFor={`disc-${index}`} className="text-xs font-normal">Desconto</Label>
                           {item.hasDiscount && (
                             <div className="flex items-center gap-2 ml-2">
-                              <Input
-                                type="number"
+                              <PercentInput
                                 max={isAdmin ? 100 : (Number(item.product?.max_discount_percent) || 100)}
-                                placeholder="% desconto"
-                                value={item.discount_percent.toFixed(2)}
-                                onChange={(e) => updateDiscountPercent(index, e.target.value)}
+                                value={item.discount_percent}
+                                onChange={(v) => updateDiscountPercent(index, v)}
                                 className="h-7 w-24"
                               />
                               <span className="text-xs text-muted-foreground">
@@ -308,7 +325,7 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
             <Separator />
 
             {/* Condições */}
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <Label>Forma de Pagamento</Label>
                 <Select
@@ -329,7 +346,7 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
                 </Select>
               </div>
               <div>
-                <Label>Data de Início</Label>
+                <Label>Início do contrato</Label>
                 <Input
                   type="date"
                   value={formData.expected_close_date}
@@ -337,6 +354,8 @@ export function EditServiceDialog({ deal, open, onOpenChange, onSuccess }: EditS
                 />
               </div>
             </div>
+
+            <ContractFields value={contract} onChange={setContract} start={formData.expected_close_date} />
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
