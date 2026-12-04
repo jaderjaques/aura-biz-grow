@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentProfile } from "@/lib/tenant-utils";
+import { upsertServiceContract } from "@/lib/contracts";
 import { useToast } from "@/hooks/use-toast";
 import { Deal, DealWithDetails, SelectedProduct, getDealTotal } from "@/types/products";
 
@@ -146,7 +147,21 @@ export function useDeals(customerId?: string) {
 
   // ── Ganhar / Perder / Deletar ─────────────────────────────────────────────
   const markAsWon = async (id: string) => {
-    await updateDeal(id, { status: "won", stage: "ganho", actual_close_date: new Date().toLocaleDateString("sv-SE"), closed_at: new Date().toISOString(), probability: 100 });
+    const won = await updateDeal(id, { status: "won", stage: "ganho", actual_close_date: new Date().toLocaleDateString("sv-SE"), closed_at: new Date().toISOString(), probability: 100 });
+    // proposta ganha vira serviço do cliente com contrato (mesma regra do cadastro de serviço); sem contrato a aba Contratos fica vazia
+    if (won?.customer_id) {
+      try {
+        const { data: c } = await supabase.from("customers").select("company_name").eq("id", won.customer_id).maybeSingle();
+        await upsertServiceContract({
+          customerId: won.customer_id, customerName: c?.company_name || won.title || "", dealId: id,
+          start: new Date().toLocaleDateString("sv-SE"), months: 0, autoRenew: false,
+          setup: Number(won.setup_value) || 0, recurring: Number(won.recurring_value) || 0,
+        });
+        invalidate();
+      } catch (e) {
+        toast({ title: "Proposta ganha, mas o contrato não foi criado", description: e instanceof Error ? e.message : undefined, variant: "destructive" });
+      }
+    }
     toast({ title: "🎉 Proposta ganha!", description: "A proposta foi marcada como ganha" });
   };
 

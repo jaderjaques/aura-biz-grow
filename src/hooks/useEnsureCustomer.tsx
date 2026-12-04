@@ -95,6 +95,12 @@ async function findExisting(ctx: Ctx, draft: CustomerDraft): Promise<{ id: strin
   return null;
 }
 
+// Etapa de ganho do funil do tenant ("Ganho", "Fechado Ganho"...): lead ganho tem que sair da coluna antiga.
+async function wonStage(): Promise<{ stage: string } | {}> {
+  const { data } = await db.from("pipeline_stages").select("name").eq("is_closed_won", true).limit(1).maybeSingle();
+  return data?.name ? { stage: data.name } : {};
+}
+
 async function linkExisting(customer: { id: string; monthly_value: number | null }, ctx: Ctx) {
   const recurring = Number(ctx.deal?.recurring_value) || 0;
   if (ctx.deal && ctx.deal.customer_id !== customer.id) {
@@ -103,7 +109,7 @@ async function linkExisting(customer: { id: string; monthly_value: number | null
     if (recurring > 0) await db.from("customers").update({ monthly_value: (Number(customer.monthly_value) || 0) + recurring }).eq("id", customer.id);
   }
   if (ctx.lead) {
-    await db.from("leads").update({ status: "ganho", converted_to_customer_at: new Date().toISOString() }).eq("id", ctx.lead.id);
+    await db.from("leads").update({ status: "ganho", ...(await wonStage()), converted_to_customer_at: new Date().toISOString() }).eq("id", ctx.lead.id);
     await db.from("contacts").update({ customer_id: customer.id }).eq("lead_id", ctx.lead.id);
   }
 }
@@ -133,7 +139,7 @@ async function createAndLink(d: CustomerDraft, ctx: Ctx): Promise<string> {
   if (ctx.deal) await db.from("deals").update({ customer_id: data.id }).eq("id", ctx.deal.id);
   if (ctx.lead) {
     await db.from("leads").update({
-      status: "ganho", converted_to_customer_at: new Date().toISOString(), converted_by: profile.id,
+      status: "ganho", ...(await wonStage()), converted_to_customer_at: new Date().toISOString(), converted_by: profile.id,
       // dados completados na janela voltam para o lead
       company_name: d.company_name.trim(), email: d.email.trim().toLowerCase(), phone: d.phone.trim(),
     }).eq("id", ctx.lead.id);
