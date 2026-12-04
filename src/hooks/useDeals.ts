@@ -68,7 +68,8 @@ export function useDeals(customerId?: string) {
     staleTime: 3 * 60_000,
   });
 
-  const invalidate  = () => queryClient.invalidateQueries({ queryKey: DEALS_KEY });
+  // proposta ganha/excluída mexe em cliente, contrato e MRR: atualiza tudo junto (senão Clientes fica com a lista velha por minutos)
+  const invalidate  = () => ["deals", "customers", "contracts"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
   const fetchDeals  = () => invalidate();
 
 

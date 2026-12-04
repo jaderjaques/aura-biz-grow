@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { CustomerWithDetails, ContractWithDetails, ContractTemplate } from "@/types/customers";
 import { useToast } from "@/hooks/use-toast";
+import { parseDateOnly } from "@/lib/date-utils";
 
 const CUSTOMERS_KEY  = ["customers"];
 const CONTRACTS_KEY  = ["contracts"];
@@ -227,7 +228,7 @@ export function useContracts(customerId?: string) {
   const getActiveContracts   = () => contracts.filter((c) => c.status === "active" || c.status === "signed");
   const getExpiringContracts = () => contracts.filter((c) => {
     if (c.status !== "active" || !c.next_renewal_date) return false;
-    const days = Math.ceil((new Date(c.next_renewal_date).getTime() - Date.now()) / 86400000);
+    const days = Math.ceil((parseDateOnly(c.next_renewal_date)!.getTime() - Date.now()) / 86400000);
     return days <= 30 && days > 0;
   });
 

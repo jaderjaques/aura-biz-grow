@@ -23,6 +23,7 @@ import { ContractWithDetails } from "@/types/customers";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { format } from "date-fns";
+import { parseDateOnly } from "@/lib/date-utils";
 
 interface EditContractDialogProps {
   open: boolean;
@@ -69,8 +70,8 @@ export function EditContractDialog({
         status: contract.status || "draft",
         recurring_value: Number(contract.recurring_value) || 0,
         setup_value: Number(contract.setup_value) || 0,
-        start_date: contract.start_date ? format(new Date(contract.start_date), "yyyy-MM-dd") : "",
-        end_date: contract.end_date ? format(new Date(contract.end_date), "yyyy-MM-dd") : "",
+        start_date: contract.start_date ? format(parseDateOnly(contract.start_date)!, "yyyy-MM-dd") : "",
+        end_date: contract.end_date ? format(parseDateOnly(contract.end_date)!, "yyyy-MM-dd") : "",
         billing_cycle: contract.billing_cycle || "monthly",
         payment_day: contract.payment_day || 10,
         auto_renew: contract.auto_renew || false,

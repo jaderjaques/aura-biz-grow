@@ -37,6 +37,7 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { parseDateOnly } from "@/lib/date-utils";
 
 interface DREData {
   receitaBruta: number;
@@ -104,7 +105,7 @@ export function DRETab() {
   const loadDRE = useCallback(async () => {
     setLoading(true);
     try {
-      const currentMonth = new Date(selectedMonth + "-01");
+      const currentMonth = parseDateOnly(selectedMonth + "-01")!;
       const monthStart = startOfMonth(currentMonth);
       const monthEnd = endOfMonth(currentMonth);
       const startStr = format(monthStart, "yyyy-MM-dd");
@@ -232,7 +233,7 @@ export function DRETab() {
 
     doc.setFontSize(10);
     doc.setTextColor(100, 100, 100);
-    const period = format(new Date(selectedMonth + "-01"), "MMMM yyyy", { locale: ptBR });
+    const period = format(parseDateOnly(selectedMonth + "-01")!, "MMMM yyyy", { locale: ptBR });
     doc.text(`Período: ${period}`, 14, 37);
     doc.text(`Gerado em: ${format(new Date(), "dd/MM/yyyy 'às' HH:mm")}`, 14, 42);
 

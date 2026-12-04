@@ -37,6 +37,15 @@ const routeNames: Record<string, string> = {
   financeiro: "Financeiro",
   faturas: "Faturas",
   suporte: "Suporte",
+  inbox: "Inbox",
+  agenda: "Agenda",
+  propostas: "Propostas",
+  produtos: "Serviços",
+  profissionais: "Profissionais",
+  pacientes: "Pacientes",
+  consultorios: "Consultórios",
+  "google-calendar": "Google Calendar",
+  admin: "Administração",
 };
 
 export function AppHeader() {

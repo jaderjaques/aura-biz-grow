@@ -22,6 +22,7 @@ import { InvoiceWithDetails } from "@/types/financial";
 import { EditInvoiceDialog } from "./EditInvoiceDialog";
 import { NewInvoiceDialog } from "@/components/financial/NewInvoiceDialog";
 import { MarkAsPaidDialog } from "@/components/financial/MarkAsPaidDialog";
+import { parseDateOnly } from "@/lib/date-utils";
 
 interface CustomerInvoicesTabProps {
   customerId: string;
@@ -128,7 +129,7 @@ export function CustomerInvoicesTab({ customerId }: CustomerInvoicesTabProps) {
                   {formatCurrency(Number(invoice.total_amount || invoice.amount))}
                 </TableCell>
                 <TableCell>
-                  {format(new Date(invoice.due_date), "dd/MM/yyyy")}
+                  {format(parseDateOnly(invoice.due_date)!, "dd/MM/yyyy")}
                 </TableCell>
                 <TableCell>
                   {getStatusBadge(invoice.status || "pending", invoice.due_date)}

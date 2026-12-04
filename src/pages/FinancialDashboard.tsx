@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { format, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { parseDateOnly } from "@/lib/date-utils";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -167,7 +168,8 @@ export default function FinancialDashboard() {
   const loadCharts = useCallback(async () => {
     setChartsLoading(true);
     try {
-      const baseDate = new Date(selectedMonth + "-01");
+      // dia local: new Date("2026-12-01") é meia-noite UTC e caía em 30/11, deslocando o painel um mês para trás
+      const baseDate = parseDateOnly(selectedMonth + "-01")!;
 
       // ===== CASHFLOW 6 MONTHS =====
       const months: CashflowMonth[] = [];
@@ -310,7 +312,7 @@ export default function FinancialDashboard() {
       if (categoryChart.length === 0) {
         return;
       }
-      const period = format(new Date(selectedMonth + '-01'), 'MMMM yyyy', { locale: ptBR });
+      const period = format(parseDateOnly(selectedMonth + "-01")!, 'MMMM yyyy', { locale: ptBR });
       exportExpensesByCategoryPDF(categoryChart, period);
     } catch (error) {
       console.error('Erro ao exportar:', error);
@@ -439,7 +441,7 @@ export default function FinancialDashboard() {
                     {chartsLoading ? <Skeleton className="h-8 w-32" /> : formatCurrency(extraMetrics.totalRevenue)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {format(new Date(selectedMonth + "-01"), "MMMM yyyy", { locale: ptBR })}
+                    {format(parseDateOnly(selectedMonth + "-01")!, "MMMM yyyy", { locale: ptBR })}
                   </p>
                 </CardContent>
               </Card>
@@ -454,7 +456,7 @@ export default function FinancialDashboard() {
                     {chartsLoading ? <Skeleton className="h-8 w-32" /> : formatCurrency(extraMetrics.totalExpenses)}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1">
-                    {format(new Date(selectedMonth + "-01"), "MMMM yyyy", { locale: ptBR })}
+                    {format(parseDateOnly(selectedMonth + "-01")!, "MMMM yyyy", { locale: ptBR })}
                   </p>
                 </CardContent>
               </Card>

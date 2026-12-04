@@ -32,6 +32,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceWithDetails } from "@/types/financial";
 import { MarkAsPaidDialog } from "./MarkAsPaidDialog";
+import { parseDateOnly } from "@/lib/date-utils";
 
 interface InvoiceDetailsSheetProps {
   open: boolean;
@@ -132,9 +133,9 @@ export function InvoiceDetailsSheet({
 
   const isOverdue =
     (invoice.status === "pending" || invoice.status === "sent") &&
-    new Date(invoice.due_date) < new Date();
+    parseDateOnly(invoice.due_date)! < new Date();
   const daysOverdue = isOverdue
-    ? differenceInDays(new Date(), new Date(invoice.due_date))
+    ? differenceInDays(new Date(), parseDateOnly(invoice.due_date)!)
     : 0;
 
   const formatCurrency = (value: number | null) =>
@@ -333,7 +334,7 @@ export function InvoiceDetailsSheet({
                       <p className="text-muted-foreground">Emissão</p>
                       <p className="font-medium">
                         {invoice.issue_date
-                          ? format(new Date(invoice.issue_date), "dd/MM/yyyy")
+                          ? format(parseDateOnly(invoice.issue_date)!, "dd/MM/yyyy")
                           : "-"}
                       </p>
                     </div>
@@ -342,7 +343,7 @@ export function InvoiceDetailsSheet({
                       <p
                         className={`font-medium ${isOverdue ? "text-destructive" : ""}`}
                       >
-                        {format(new Date(invoice.due_date), "dd/MM/yyyy")}
+                        {format(parseDateOnly(invoice.due_date)!, "dd/MM/yyyy")}
                       </p>
                     </div>
                     <div>
@@ -390,7 +391,7 @@ export function InvoiceDetailsSheet({
                         <p className="font-medium">
                           {invoice.payment_date
                             ? format(
-                                new Date(invoice.payment_date),
+                                parseDateOnly(invoice.payment_date)!,
                                 "dd/MM/yyyy"
                               )
                             : "-"}

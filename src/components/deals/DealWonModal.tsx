@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { getCurrentProfile } from "@/lib/tenant-utils";
+import { upsertServiceContract } from "@/lib/contracts";
 import {
   Dialog,
   DialogContent,
@@ -288,29 +289,19 @@ export function DealWonModal({ deal, isOpen, onClose, onSuccess }: DealWonModalP
         .eq("id", deal!.id);
 
       // Auto-create contract from won deal
+      // mesmo caminho do cadastro de serviço: numeração CT-AAAA-NNNN do banco, um contrato por proposta
       try {
-        const contractNumber = `CTR-${Date.now().toString().slice(-6)}`;
-        await supabase.from("contracts").insert({
-          title: `Contrato — ${deal!.title}`,
-          customer_id: customer.id,
-          deal_id: deal!.id,
-          start_date: new Date().toISOString().split("T")[0],
-          billing_cycle: "monthly",
-          recurring_value: recurringInvoice.create ? recurringInvoice.amount : (Number(deal!.recurring_value) || 0),
-          setup_value: setupInvoice.create ? setupInvoice.amount : (Number(deal!.setup_value) || 0),
-          status: "active",
-          auto_renew: true,
-          contract_number: contractNumber,
-          products: (deal!.deal_products || []).map((dp: any) => ({
-            product_id: dp.product_id,
-            name: dp.product?.name,
-            quantity: dp.quantity,
-            unit_price: dp.unit_price,
-            is_recurring: dp.product?.is_recurring,
-          })) as any,
-          created_by: profile.id,
-          tenant_id: profile.tenant_id,
-        } as any);
+        await upsertServiceContract({
+          customerId: customer.id,
+          customerName: customer.company_name,
+          dealId: deal!.id,
+          start: new Date().toLocaleDateString("sv-SE"),
+          months: 0,
+          autoRenew: false,
+          paymentDay: recurringInvoice.create && recurringInvoice.dueDate ? Number(recurringInvoice.dueDate.slice(8, 10)) : null,
+          setup: setupInvoice.create ? setupInvoice.amount : (Number(deal!.setup_value) || 0),
+          recurring: recurringInvoice.create ? recurringInvoice.amount : (Number(deal!.recurring_value) || 0),
+        });
       } catch (contractErr) {
         console.warn("Contrato não criado automaticamente:", contractErr);
       }

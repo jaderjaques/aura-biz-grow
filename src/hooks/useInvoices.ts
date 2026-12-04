@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { InvoiceWithDetails, PaymentWithDetails, FinancialAlert, FinancialMetrics } from "@/types/financial";
 import { getCurrentProfile } from "@/lib/tenant-utils";
+import { parseDateOnly } from "@/lib/date-utils";
 
 export const useInvoices = (filters?: {
   status?: string;
@@ -265,7 +266,7 @@ export const useFinancialMetrics = () => {
       const paidThisMonth = allInvoices.filter(
         (i) => i.status === "paid" && 
         i.payment_date && 
-        new Date(i.payment_date) >= startOfMonth
+        parseDateOnly(i.payment_date)! >= startOfMonth
       );
       const monthlyRevenue = paidThisMonth.reduce((sum, i) => sum + (Number(i.total_amount) || 0), 0);
 

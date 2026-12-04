@@ -85,7 +85,7 @@ export function AddActivityDialog({
         activity_type: data.activity_type,
         title: data.title,
         description: data.description || null,
-        scheduled_at: data.scheduled_at || null,
+        scheduled_at: data.scheduled_at ? new Date(data.scheduled_at).toISOString() : null, // datetime-local sem fuso
         created_by: user.user?.id,
       });
 

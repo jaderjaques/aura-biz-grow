@@ -118,7 +118,7 @@ export function ClinicAgendamentoForm({
         procedure_id: procedureId === "none" ? null : procedureId || null,
         consultorio_id: consultorioId === "none" ? null : consultorioId || null,
         room: consult?.name ?? null,
-        scheduled_for: scheduledFor,
+        scheduled_for: new Date(scheduledFor).toISOString(), // datetime-local sem fuso: converter, senão o banco lê como UTC
         duration_minutes: duration,
         status,
         internal_notes: notes || null,

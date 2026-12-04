@@ -3,6 +3,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { parseDateOnly } from "@/lib/date-utils";
 
 // ==================== EXCEL ====================
 
@@ -46,9 +47,9 @@ export function exportInvoicesToExcel(invoices: any[]) {
     'Número': inv.invoice_number || `#${inv.id.slice(0, 8)}`,
     'Cliente': inv.customer?.company_name || '-',
     'Tipo': getTypeLabel(inv.invoice_type),
-    'Emissão': inv.issue_date ? format(new Date(inv.issue_date), 'dd/MM/yyyy') : '-',
-    'Vencimento': format(new Date(inv.due_date), 'dd/MM/yyyy'),
-    'Pagamento': inv.payment_date ? format(new Date(inv.payment_date), 'dd/MM/yyyy') : '-',
+    'Emissão': inv.issue_date ? format(parseDateOnly(inv.issue_date)!, 'dd/MM/yyyy') : '-',
+    'Vencimento': format(parseDateOnly(inv.due_date)!, 'dd/MM/yyyy'),
+    'Pagamento': inv.payment_date ? format(parseDateOnly(inv.payment_date)!, 'dd/MM/yyyy') : '-',
     'Valor': inv.total_amount,
     'Status': getStatusLabel(inv.status),
     'Forma Pagamento': inv.payment_method ? getPaymentMethodLabel(inv.payment_method) : '-',
@@ -175,7 +176,7 @@ export function exportInvoicesToPDF(invoices: any[], stats: {
   const tableData = invoices.map(inv => [
     inv.invoice_number || `#${inv.id.slice(0, 8)}`,
     truncate(inv.customer?.company_name || '-', 25),
-    format(new Date(inv.due_date), 'dd/MM/yy'),
+    format(parseDateOnly(inv.due_date)!, 'dd/MM/yy'),
     formatCurrency(inv.total_amount),
     getStatusLabel(inv.status),
   ]);

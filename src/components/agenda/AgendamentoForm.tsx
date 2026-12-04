@@ -46,12 +46,19 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+// Dados já conhecidos quando o agendamento nasce de um lead ou cliente (ligam a reunião ao cadastro).
+export interface AgendamentoPrefill {
+  client_name?: string | null; client_email?: string | null; client_phone?: string | null;
+  company_name?: string | null; lead_id?: string | null; customer_id?: string | null;
+}
+
 interface AgendamentoFormProps {
   appointment?: any;
+  prefill?: AgendamentoPrefill;
   onClose: () => void;
 }
 
-export function AgendamentoForm({ appointment, onClose }: AgendamentoFormProps) {
+export function AgendamentoForm({ appointment, prefill, onClose }: AgendamentoFormProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isEdit = !!appointment;
@@ -65,10 +72,10 @@ export function AgendamentoForm({ appointment, onClose }: AgendamentoFormProps) 
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      client_name: appointment?.client_name || "",
-      client_email: appointment?.client_email || "",
-      client_phone: appointment?.client_phone || "",
-      company_name: appointment?.company_name || "",
+      client_name: appointment?.client_name || prefill?.client_name || "",
+      client_email: appointment?.client_email || prefill?.client_email || "",
+      client_phone: appointment?.client_phone || prefill?.client_phone || "",
+      company_name: appointment?.company_name || prefill?.company_name || "",
       appointment_type: appointment?.appointment_type || "demo",
       scheduled_for: appointment?.scheduled_for
         ? format(new Date(appointment.scheduled_for), "yyyy-MM-dd'T'HH:mm")
@@ -105,7 +112,8 @@ export function AgendamentoForm({ appointment, onClose }: AgendamentoFormProps) 
         client_phone: values.client_phone || null,
         company_name: values.company_name || null,
         appointment_type: values.appointment_type,
-        scheduled_for: values.scheduled_for,
+        // o campo datetime-local vem sem fuso; sem converter, o banco lê 10:00 como UTC e a agenda mostra 07:00
+        scheduled_for: new Date(values.scheduled_for).toISOString(),
         duration_minutes: values.duration_minutes,
         location_type: values.location_type,
         meeting_link: values.meeting_link || null,
@@ -114,6 +122,9 @@ export function AgendamentoForm({ appointment, onClose }: AgendamentoFormProps) 
         assigned_to: values.assigned_to || null,
         status: values.status,
         title: values.title || `${values.appointment_type} - ${values.client_name}`,
+        // reunião marcada a partir de um lead/cliente fica ligada a ele (edição não mexe no vínculo)
+        ...(!isEdit && prefill?.lead_id ? { lead_id: prefill.lead_id } : {}),
+        ...(!isEdit && prefill?.customer_id ? { customer_id: prefill.customer_id } : {}),
       };
 
       let appointmentId: string;

@@ -13,6 +13,7 @@ import {
   MrrMovement,
   LtvCacMetrics
 } from "@/types/reports";
+import { parseDateOnly } from "@/lib/date-utils";
 
 export function useSavedReports() {
   const { user } = useAuth();
@@ -353,7 +354,7 @@ export function useRevenueData() {
         const receita = (invoices || [])
           .filter((inv) => {
             if (!inv.issue_date) return false;
-            const id = new Date(inv.issue_date);
+            const id = parseDateOnly(inv.issue_date)!;
             return id.getMonth() === d.getMonth() && id.getFullYear() === d.getFullYear();
           })
           .reduce((sum, inv) => sum + (Number(inv.total_amount) || 0), 0);

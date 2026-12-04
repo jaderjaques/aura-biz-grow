@@ -298,7 +298,11 @@ export function NewProductDialog({
                 <Label htmlFor="type">Tipo *</Label>
                 <Select
                   value={formData.type}
-                  onValueChange={(value) => setFormData({ ...formData, type: value })}
+                  // tipo "Mensal" é cobrança recorrente: marca junto, senão a mensalidade não entra no MRR
+                  onValueChange={(value) => setFormData({
+                    ...formData, type: value,
+                    ...(value === "monthly" && config.showRecurring ? { is_recurring: true, billing_cycle: formData.billing_cycle || "monthly" } : {}),
+                  })}
                   required
                 >
                   <SelectTrigger>

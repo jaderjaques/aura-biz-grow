@@ -20,6 +20,7 @@ import {
 } from "recharts";
 import { format, subMonths, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { daysOverdue, parseDateOnly } from "@/lib/date-utils";
 
 const COLORS = [
   "hsl(300, 41%, 39%)",
@@ -123,7 +124,7 @@ function AgencyDashboard() {
 
       const activeCustomers = customers?.filter((c) => c.status === "active") || [];
       const lastMonthCustomers = customers?.filter(
-        (c) => c.status === "active" && c.customer_since && new Date(c.customer_since) <= lastMonthEnd
+        (c) => c.status === "active" && c.customer_since && parseDateOnly(c.customer_since)! <= lastMonthEnd
       ) || [];
 
       const customersGrowth =
@@ -149,7 +150,7 @@ function AgencyDashboard() {
       // Tasks
       const { data: tasks } = await supabase.from("tasks").select("id, status, due_date");
       const pendingTasks = tasks?.filter((t) => t.status !== "done" && t.status !== "cancelled") || [];
-      const overdueTasks = pendingTasks.filter((t) => t.due_date && new Date(t.due_date) < now);
+      const overdueTasks = pendingTasks.filter((t) => daysOverdue(t.due_date) > 0);
 
       setMetrics({
         activeCustomers: activeCustomers.length,

@@ -62,6 +62,7 @@ import {
   X,
 } from "lucide-react";
 import { AddActivityDialog } from "./AddActivityDialog";
+import { AgendamentoForm } from "@/components/agenda/AgendamentoForm";
 import { LeadTagSelector } from "./LeadTagSelector";
 import { ContactsSection } from "@/components/contacts/ContactsSection";
 
@@ -90,6 +91,7 @@ export function LeadDetailsSidebar({
   const [lead, setLead] = useState<Lead | null>(null);
   const [loading, setLoading] = useState(false);
   const [showActivityDialog, setShowActivityDialog] = useState(false);
+  const [showAgendar, setShowAgendar] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const isEditingRef = useRef(false);
   isEditingRef.current = isEditing;
@@ -368,7 +370,7 @@ export function LeadDetailsSidebar({
                     variant="outline"
                     size="sm"
                     className="flex-col h-auto py-3"
-                    onClick={() => setShowActivityDialog(true)}
+                    onClick={() => setShowAgendar(true)}
                   >
                     <Calendar className="h-4 w-4 mb-1" />
                     <span className="text-xs">Agendar</span>
@@ -725,6 +727,17 @@ export function LeadDetailsSidebar({
           </ScrollArea>
         </SheetContent>
       </Sheet>
+
+      {/* "Agendar" marca uma reunião de verdade na Agenda, já ligada a este lead */}
+      {showAgendar && lead && (
+        <AgendamentoForm
+          prefill={{
+            client_name: lead.contact_name || lead.company_name, company_name: lead.company_name,
+            client_email: lead.email, client_phone: lead.phone, lead_id: lead.id,
+          }}
+          onClose={() => setShowAgendar(false)}
+        />
+      )}
 
       <AddActivityDialog
         open={showActivityDialog}

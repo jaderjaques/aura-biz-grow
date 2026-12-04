@@ -5,6 +5,7 @@ import { Lead, PipelineStage, Tag, Activity, StageHistory } from '@/types/leads'
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { getCurrentProfile } from '@/lib/tenant-utils';
+import { upsertServiceContract } from '@/lib/contracts';
 
 const LEADS_KEY   = ['leads'];
 const STAGES_KEY  = ['pipeline-stages'];
@@ -192,27 +193,36 @@ export function useLeads() {
       await supabase.from('stage_history').insert({ lead_id: leadId, from_stage: fromStage, to_stage: toStage, changed_by: user?.id });
 
       if (targetStage?.is_closed_won) {
-        const { data: deal } = await supabase.from('deals').select('id, total_value, recurring_value').eq('lead_id', leadId).eq('status', 'open').single();
-        if (deal) {
-          await supabase.from('deals').update({ status: 'won', stage: 'ganho', actual_close_date: new Date().toISOString().split('T')[0], closed_at: new Date().toISOString(), probability: 100 }).eq('id', deal.id);
-          const { data: lead } = await supabase.from('leads').select('*').eq('id', leadId).single();
-          if (lead) {
-            const { data: existingCustomer } = await supabase.from('customers').select('id').eq('lead_id', leadId).single();
-            if (!existingCustomer) {
-              const profile = await getCurrentProfile();
-              const { error: customerError } = await supabase.from('customers').insert({
-                company_name: lead.company_name, trading_name: lead.trading_name, cnpj: lead.cnpj,
-                contact_name: lead.contact_name || lead.company_name, position: lead.position,
-                phone: lead.phone, email: lead.email || '', website: lead.website, instagram: lead.instagram,
-                segment: lead.segment, company_size: lead.company_size, employee_count: lead.employee_count,
-                lead_id: leadId, deal_id: deal.id, status: 'active',
-                customer_since: new Date().toISOString().split('T')[0],
-                monthly_value: deal.recurring_value || 0, created_by: profile.id,
-                tenant_id: profile.tenant_id,
-              });
-              if (!customerError) toast({ title: '🎉 Cliente criado!', description: `${lead.company_name} foi convertido em cliente automaticamente.` });
-            }
+        // Lead ganho vira cliente mesmo sem proposta; cada proposta aberta vira ganha e ganha o seu contrato
+        const { data: openDeals } = await supabase.from('deals').select('id, title, setup_value, recurring_value').eq('lead_id', leadId).eq('status', 'open');
+        const { data: lead } = await supabase.from('leads').select('*').eq('id', leadId).single();
+        if (lead) {
+          const profile = await getCurrentProfile();
+          const today = new Date().toLocaleDateString('sv-SE');
+          let customerId: string | undefined;
+          const { data: existingCustomer } = await supabase.from('customers').select('id').eq('lead_id', leadId).maybeSingle();
+          customerId = existingCustomer?.id;
+          if (!customerId) {
+            const { data: created, error: customerError } = await supabase.from('customers').insert({
+              company_name: lead.company_name, trading_name: lead.trading_name, cnpj: lead.cnpj,
+              contact_name: lead.contact_name || lead.company_name, position: lead.position,
+              phone: lead.phone, email: lead.email || '', website: lead.website, instagram: lead.instagram,
+              segment: lead.segment, company_size: lead.company_size, employee_count: lead.employee_count,
+              lead_id: leadId, deal_id: openDeals?.[0]?.id ?? null, status: 'active',
+              customer_since: today, created_by: profile.id, tenant_id: profile.tenant_id,
+            }).select('id').single();
+            if (customerError) throw customerError;
+            customerId = created.id;
+            toast({ title: '🎉 Cliente criado!', description: `${lead.company_name} foi convertido em cliente automaticamente.` });
           }
+          for (const deal of openDeals ?? []) {
+            await supabase.from('deals').update({ status: 'won', stage: 'ganho', customer_id: customerId, actual_close_date: today, closed_at: new Date().toISOString(), probability: 100 }).eq('id', deal.id);
+            await upsertServiceContract({
+              customerId: customerId!, customerName: lead.company_name, dealId: deal.id, start: today, months: 0, autoRenew: false,
+              setup: Number(deal.setup_value) || 0, recurring: Number(deal.recurring_value) || 0,
+            });
+          }
+          ['deals', 'customers', 'contracts'].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
         }
       }
 

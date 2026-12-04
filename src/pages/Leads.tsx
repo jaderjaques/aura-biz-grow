@@ -238,6 +238,12 @@ export default function Leads() {
 
   const handleDealCreated = async (dealData: any, products: SelectedProduct[]) => {
     await createDeal(dealData, products);
+    // lead com proposta aberta avança sozinho para a etapa "Proposta" (nunca volta de uma etapa mais adiante)
+    const proposta = stages.find((s) => s.name.trim().toLowerCase() === "proposta");
+    const atual = stages.find((s) => s.name === dealLead?.stage);
+    if (dealLead && proposta && (!atual || atual.stage_order < proposta.stage_order)) {
+      await updateLeadStage(dealLead.id, dealLead.stage || "", proposta.name);
+    }
     setShowNewDealDialog(false);
     setDealLead(null);
   };

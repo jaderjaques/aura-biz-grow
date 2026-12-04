@@ -14,6 +14,8 @@ export default function InboxPage() {
   const initialChat = searchParams.get("chat");
   const [selectedChatId, setSelectedChatId] = useState<string | null>(initialChat);
   const [showSidebar, setShowSidebar] = useState(true);
+  // no celular a ficha do contato é uma gaveta que só abre quando pedida (antes abria sozinha por cima da conversa)
+  const [showInfoMobile, setShowInfoMobile] = useState(false);
   const [mobileShowChat, setMobileShowChat] = useState(!!initialChat);
   const isMobile = useIsMobile();
 
@@ -24,6 +26,7 @@ export default function InboxPage() {
 
   function handleBack() {
     setMobileShowChat(false);
+    setShowInfoMobile(false);
     setSelectedChatId(null);
   }
 
@@ -54,7 +57,7 @@ export default function InboxPage() {
             <ChatWindow
               chatId={selectedChatId}
               onBack={isMobile ? handleBack : undefined}
-              onToggleSidebar={() => setShowSidebar((s) => !s)}
+              onToggleSidebar={() => (isMobile ? setShowInfoMobile((s) => !s) : setShowSidebar((s) => !s))}
             />
           ) : (
             <EmptyState />
@@ -70,7 +73,7 @@ export default function InboxPage() {
 
         {/* Sidebar - Mobile drawer */}
         {isMobile && selectedChatId && (
-          <Sheet open={showSidebar && mobileShowChat} onOpenChange={setShowSidebar}>
+          <Sheet open={showInfoMobile && mobileShowChat} onOpenChange={setShowInfoMobile}>
             <SheetContent side="right" className="p-0 w-[85vw]">
               <ChatSidebar chatId={selectedChatId} />
             </SheetContent>

@@ -57,6 +57,7 @@ import { MarkAsPaidDialog } from "./MarkAsPaidDialog";
 import { InvoiceDetailsSheet } from "./InvoiceDetailsSheet";
 import { cn } from "@/lib/utils";
 import { exportInvoicesToExcel, exportInvoicesToPDF } from "@/lib/export-utils";
+import { parseDateOnly } from "@/lib/date-utils";
 
 export function InvoicesTable() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -138,7 +139,7 @@ export function InvoicesTable() {
 
   const filterByPeriod = (invoice: InvoiceWithDetails) => {
     if (filterPeriod === "all") return true;
-    const issueDate = invoice.issue_date ? new Date(invoice.issue_date) : new Date(invoice.created_at || "");
+    const issueDate = invoice.issue_date ? parseDateOnly(invoice.issue_date)! : new Date(invoice.created_at || "");
     const now = new Date();
 
     switch (filterPeriod) {
@@ -184,16 +185,16 @@ export function InvoicesTable() {
 
     const pending = invoices.filter((i) => i.status === "pending" || i.status === "sent");
     const paidThisMonth = invoices.filter(
-      (i) => i.status === "paid" && i.payment_date && new Date(i.payment_date) >= monthStart
+      (i) => i.status === "paid" && i.payment_date && parseDateOnly(i.payment_date)! >= monthStart
     );
     const overdue = invoices.filter((i) => {
       if (i.status === "paid" || i.status === "cancelled") return false;
-      const due = new Date(i.due_date);
+      const due = parseDateOnly(i.due_date)!;
       due.setHours(0, 0, 0, 0);
       return due < today;
     });
     const totalThisMonth = invoices.filter((i) => {
-      const issueDate = i.issue_date ? new Date(i.issue_date) : new Date(i.created_at || "");
+      const issueDate = i.issue_date ? parseDateOnly(i.issue_date)! : new Date(i.created_at || "");
       return issueDate >= monthStart;
     });
 
@@ -235,8 +236,8 @@ export function InvoicesTable() {
           value: filteredInvoices.filter(i => i.status === 'pending' || i.status === 'sent').reduce((s, i) => s + (Number(i.total_amount) || 0), 0),
         },
         overdue: {
-          count: filteredInvoices.filter(i => i.status !== 'paid' && i.status !== 'cancelled' && new Date(i.due_date) < today).length,
-          value: filteredInvoices.filter(i => i.status !== 'paid' && i.status !== 'cancelled' && new Date(i.due_date) < today).reduce((s, i) => s + (Number(i.total_amount) || 0), 0),
+          count: filteredInvoices.filter(i => i.status !== 'paid' && i.status !== 'cancelled' && parseDateOnly(i.due_date)! < today).length,
+          value: filteredInvoices.filter(i => i.status !== 'paid' && i.status !== 'cancelled' && parseDateOnly(i.due_date)! < today).reduce((s, i) => s + (Number(i.total_amount) || 0), 0),
         },
         paid: {
           count: filteredInvoices.filter(i => i.status === 'paid').length,
@@ -268,8 +269,8 @@ export function InvoicesTable() {
       inv.customer?.company_name || "",
       getInvoiceTypeLabel(inv.invoice_type),
       inv.total_amount?.toString() || "0",
-      inv.issue_date ? format(new Date(inv.issue_date), "dd/MM/yyyy") : "",
-      format(new Date(inv.due_date), "dd/MM/yyyy"),
+      inv.issue_date ? format(parseDateOnly(inv.issue_date)!, "dd/MM/yyyy") : "",
+      format(parseDateOnly(inv.due_date)!, "dd/MM/yyyy"),
       inv.status || "pending",
     ]);
 
@@ -564,7 +565,7 @@ export function InvoicesTable() {
                       <TableCell>
                         <span className="text-sm text-muted-foreground">
                           {invoice.issue_date
-                            ? format(new Date(invoice.issue_date), "dd/MM/yyyy")
+                            ? format(parseDateOnly(invoice.issue_date)!, "dd/MM/yyyy")
                             : "-"}
                         </span>
                       </TableCell>
@@ -580,13 +581,13 @@ export function InvoicesTable() {
                                 "text-destructive font-semibold"
                             )}
                           >
-                            {format(new Date(invoice.due_date), "dd/MM/yyyy")}
+                            {format(parseDateOnly(invoice.due_date)!, "dd/MM/yyyy")}
                           </span>
                           {isOverdue(invoice.due_date) &&
                             invoice.status !== "paid" &&
                             invoice.status !== "cancelled" && (
                               <p className="text-xs text-destructive">
-                                Venceu há {differenceInDays(new Date(), new Date(invoice.due_date))}{" "}
+                                Venceu há {differenceInDays(new Date(), parseDateOnly(invoice.due_date)!)}{" "}
                                 dias
                               </p>
                             )}

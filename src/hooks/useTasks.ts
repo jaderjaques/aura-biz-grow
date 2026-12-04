@@ -55,9 +55,9 @@ export const useTasks = (filters?: TaskFilters) => {
       }
 
       if (filters?.dueDate && filters.dueDate !== "all") {
-        const today = new Date().toISOString().split("T")[0];
-        const tomorrow = new Date(Date.now() + 86400000).toISOString().split("T")[0];
-        const weekEnd = new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0];
+        // dias no fuso local (toISOString é UTC e virava "amanhã" depois das 21h em Brasília)
+        const day = (offset: number) => { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString("sv-SE"); };
+        const today = day(0), tomorrow = day(1), weekEnd = day(7);
 
         switch (filters.dueDate) {
           case "overdue":
@@ -98,7 +98,7 @@ export const useTasks = (filters?: TaskFilters) => {
     staleTime: 30000,
     gcTime: 300000,
     queryFn: async (): Promise<TaskMetrics> => {
-      const today = new Date().toISOString().split("T")[0];
+      const today = new Date().toLocaleDateString("sv-SE");
 
       const { data: allTasks } = await supabase
         .from("tasks")
@@ -121,7 +121,7 @@ export const useTasks = (filters?: TaskFilters) => {
 
       const completedToday = tasksArr.filter((t) => {
         if (t.status !== "done" || !t.completed_at) return false;
-        const completedDate = new Date(t.completed_at).toISOString().split("T")[0];
+        const completedDate = new Date(t.completed_at).toLocaleDateString("sv-SE");
         return completedDate === today;
       }).length;
 

@@ -51,6 +51,7 @@ import {
   exportCashflowToPDF,
 } from "@/lib/export-utils";
 import { ptBR } from "date-fns/locale";
+import { parseDateOnly } from "@/lib/date-utils";
 
 interface Transaction {
   id: string;
@@ -97,8 +98,8 @@ export function CashflowTab() {
   async function loadTransactions() {
     setLoading(true);
     try {
-      const startDate = startOfMonth(new Date(filterMonth + "-01"));
-      const endDate = endOfMonth(new Date(filterMonth + "-01"));
+      const startDate = startOfMonth(parseDateOnly(filterMonth + "-01")!);
+      const endDate = endOfMonth(parseDateOnly(filterMonth + "-01")!);
 
       const { data, error } = await supabase
         .from("cash_transactions")
@@ -125,8 +126,8 @@ export function CashflowTab() {
 
   async function loadStats() {
     try {
-      const startDate = startOfMonth(new Date(filterMonth + "-01"));
-      const endDate = endOfMonth(new Date(filterMonth + "-01"));
+      const startDate = startOfMonth(parseDateOnly(filterMonth + "-01")!);
+      const endDate = endOfMonth(parseDateOnly(filterMonth + "-01")!);
 
       const { data, error } = await supabase.rpc("calculate_balance", {
         p_start_date: format(startDate, "yyyy-MM-dd"),
@@ -189,7 +190,7 @@ export function CashflowTab() {
         toast.error('Nenhuma transação para exportar');
         return;
       }
-      const period = format(new Date(filterMonth + '-01'), 'MMMM-yyyy', { locale: ptBR });
+      const period = format(parseDateOnly(filterMonth + "-01")!, 'MMMM-yyyy', { locale: ptBR });
 
       if (exportFormat === 'excel') {
         exportCashflowToExcel(filteredTransactions, filterMonth);

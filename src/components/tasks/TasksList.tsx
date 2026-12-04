@@ -1,4 +1,5 @@
-import { format, differenceInDays } from "date-fns";
+import { format } from "date-fns";
+import { daysOverdue, parseDateOnly } from "@/lib/date-utils";
 import {
   Table,
   TableBody,
@@ -125,13 +126,8 @@ export function TasksList({ tasks, onOpenTask, onCompleteTask }: TasksListProps)
           </TableRow>
         ) : (
           tasks.map((task) => {
-            const isOverdue =
-              task.due_date &&
-              task.status !== "done" &&
-              new Date(task.due_date) < new Date();
-            const daysOverdue = task.due_date
-              ? differenceInDays(new Date(), new Date(task.due_date))
-              : 0;
+            const daysLate = daysOverdue(task.due_date);
+            const isOverdue = task.status !== "done" && daysLate > 0;
 
             return (
               <TableRow
@@ -214,11 +210,11 @@ export function TasksList({ tasks, onOpenTask, onCompleteTask }: TasksListProps)
                           isOverdue && "text-destructive font-medium"
                         )}
                       >
-                        {format(new Date(task.due_date), "dd/MM/yyyy")}
+                        {format(parseDateOnly(task.due_date)!, "dd/MM/yyyy")}
                       </span>
-                      {isOverdue && daysOverdue > 0 && (
+                      {isOverdue && (
                         <p className="text-xs text-destructive">
-                          Atrasado há {daysOverdue} dias
+                          Atrasado há {daysLate} dias
                         </p>
                       )}
                     </div>

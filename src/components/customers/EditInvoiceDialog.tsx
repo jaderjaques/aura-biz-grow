@@ -23,6 +23,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { useInvoices } from "@/hooks/useInvoices";
 import { InvoiceWithDetails } from "@/types/financial";
 import { format } from "date-fns";
+import { parseDateOnly } from "@/lib/date-utils";
 
 interface EditInvoiceDialogProps {
   open: boolean;
@@ -71,8 +72,8 @@ export function EditInvoiceDialog({
         amount: Number(invoice.amount) || 0,
         discount_amount: Number(invoice.discount_amount) || 0,
         tax_amount: Number(invoice.tax_amount) || 0,
-        issue_date: invoice.issue_date ? format(new Date(invoice.issue_date), "yyyy-MM-dd") : "",
-        due_date: format(new Date(invoice.due_date), "yyyy-MM-dd"),
+        issue_date: invoice.issue_date ? format(parseDateOnly(invoice.issue_date)!, "yyyy-MM-dd") : "",
+        due_date: format(parseDateOnly(invoice.due_date)!, "yyyy-MM-dd"),
         description: invoice.description || "",
         is_recurring: invoice.is_recurring || false,
       });

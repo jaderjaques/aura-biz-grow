@@ -1,6 +1,7 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { format, differenceInDays } from "date-fns";
+import { format } from "date-fns";
+import { daysOverdue, parseDateOnly } from "@/lib/date-utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -56,14 +57,8 @@ export function TaskCard({ task, onClick, onComplete, isDragging }: TaskCardProp
     transition,
   };
 
-  const isOverdue =
-    task.due_date &&
-    task.status !== "done" &&
-    new Date(task.due_date) < new Date();
-
-  const daysOverdue = task.due_date
-    ? differenceInDays(new Date(), new Date(task.due_date))
-    : 0;
+  const daysLate = daysOverdue(task.due_date);
+  const isOverdue = task.status !== "done" && daysLate > 0;
 
   const checklistProgress = task.checklist
     ? {
@@ -107,7 +102,7 @@ export function TaskCard({ task, onClick, onComplete, isDragging }: TaskCardProp
           )}
           {isOverdue && (
             <Badge variant="destructive" className="text-xs">
-              {daysOverdue === 0 ? "Vence hoje" : `Atrasado ${daysOverdue}d`}
+              {`Atrasado ${daysLate}d`}
             </Badge>
           )}
         </div>
@@ -179,7 +174,7 @@ export function TaskCard({ task, onClick, onComplete, isDragging }: TaskCardProp
                 )}
               >
                 <Calendar className="h-3 w-3" />
-                {format(new Date(task.due_date), "dd/MM")}
+                {format(parseDateOnly(task.due_date)!, "dd/MM")}
               </div>
             )}
           </div>
