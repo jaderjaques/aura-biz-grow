@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { formatAxisBRL } from "@/lib/format-utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -608,7 +609,7 @@ export function DRETab() {
             <BarChart data={evolutionChart}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="month" />
-              <YAxis tickFormatter={(v) => formatCurrency(Number(v))} />
+              <YAxis width={72} tickFormatter={formatAxisBRL} />
               <Tooltip
                 formatter={(value: number) => formatCurrency(value)}
                 labelStyle={{ color: "hsl(var(--foreground))" }}

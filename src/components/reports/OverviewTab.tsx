@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatAxisBRL } from "@/lib/format-utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Progress } from "@/components/ui/progress";
 import { Users, Target, DollarSign, Receipt } from "lucide-react";
@@ -70,7 +71,7 @@ export function OverviewTab() {
               <LineChart data={revenueData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="month" className="text-xs" />
-                <YAxis className="text-xs" tickFormatter={(value) => `R$${value/1000}k`} />
+                <YAxis className="text-xs" tickFormatter={formatAxisBRL} />
                 <Tooltip 
                   formatter={(value: number) => formatCurrency(value)}
                   contentStyle={{ 
@@ -111,7 +112,7 @@ export function OverviewTab() {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={pipelineData} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                <XAxis type="number" tickFormatter={(value) => `R$${value/1000}k`} />
+                <XAxis type="number" tickFormatter={formatAxisBRL} />
                 <YAxis dataKey="name" type="category" width={100} />
                 <Tooltip 
                   formatter={(value: number) => formatCurrency(value)}

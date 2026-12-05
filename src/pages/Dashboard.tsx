@@ -99,9 +99,22 @@ function AgencyDashboard() {
     loadAllData();
   }, []);
 
+  // Todas as consultas saem juntas (antes eram 4 em fila + leads lido 3 vezes): é isso que deixava o Dashboard lento.
   async function loadAllData() {
     setLoading(true);
-    await Promise.all([loadMetrics(), loadCharts()]);
+    try {
+      const [custRes, dealsRes, leadsRes, tasksRes, stagesRes] = await Promise.all([
+        supabase.from("customers").select("id, status, monthly_value, customer_since"),
+        supabase.from("deals").select("id, stage, total_value"),
+        (supabase as any).from("leads").select("status, estimated_value, how_found_us, stage").is("deleted_at", null),
+        supabase.from("tasks").select("id, status, due_date"),
+        supabase.from("pipeline_stages").select("name, stage_order").order("stage_order"),
+      ]);
+      loadMetrics(custRes.data, dealsRes.data, leadsRes.data, tasksRes.data);
+      loadCharts(leadsRes.data, stagesRes.data);
+    } catch (error) {
+      console.error("Erro ao carregar o Dashboard:", error);
+    }
     setLoading(false);
   }
 
@@ -111,16 +124,16 @@ function AgencyDashboard() {
     setRefreshing(false);
   }
 
-  async function loadMetrics() {
+  function loadMetrics(
+    customers: { id: string; status: string | null; monthly_value: number | null; customer_since: string | null }[] | null,
+    deals: { id: string; stage: string | null; total_value: number | null }[] | null,
+    leadsOpen: { status: string | null; estimated_value: number | null }[] | null,
+    tasks: { id: string; status: string | null; due_date: string | null }[] | null,
+  ) {
     try {
       const now = new Date();
       const lastMonth = subMonths(now, 1);
       const lastMonthEnd = endOfMonth(lastMonth);
-
-      // Customers
-      const { data: customers } = await supabase
-        .from("customers")
-        .select("id, status, monthly_value, customer_since");
 
       const activeCustomers = customers?.filter((c) => c.status === "active") || [];
       const lastMonthCustomers = customers?.filter(
@@ -132,23 +145,18 @@ function AgencyDashboard() {
           ? ((activeCustomers.length - lastMonthCustomers.length) / lastMonthCustomers.length) * 100
           : 0;
 
-      // Deals
-      const { data: deals } = await supabase.from("deals").select("id, stage, total_value");
       const openDeals = deals?.filter((d) => !["ganho", "perdido", "cancelado"].includes(d.stage || "")) || [];
       const wonDeals = deals?.filter((d) => d.stage === "ganho") || [];
       const closedDeals = deals?.filter((d) => ["ganho", "perdido"].includes(d.stage || "")) || [];
       const winRate = closedDeals.length > 0 ? (wonDeals.length / closedDeals.length) * 100 : 0;
       // No funil = propostas abertas + valor estimado dos leads ainda em andamento
-      const { data: leadsOpen } = await supabase.from("leads").select("status, estimated_value").is("deleted_at", null);
       const openLeads = leadsOpen?.filter((l) => !["ganho", "perdido", "converted", "lost"].includes(l.status || "")) || [];
       const pipelineValue =
         openDeals.reduce((sum, d) => sum + (Number(d.total_value) || 0), 0) +
-        openLeads.reduce((sum, l) => sum + (Number((l as { estimated_value?: number | null }).estimated_value) || 0), 0);
+        openLeads.reduce((sum, l) => sum + (Number(l.estimated_value) || 0), 0);
       // Faturamento mensal = mensalidades dos clientes ativos
       const monthlyRevenue = activeCustomers.reduce((sum, c) => sum + (Number(c.monthly_value) || 0), 0);
 
-      // Tasks
-      const { data: tasks } = await supabase.from("tasks").select("id, status, due_date");
       const pendingTasks = tasks?.filter((t) => t.status !== "done" && t.status !== "cancelled") || [];
       const overdueTasks = pendingTasks.filter((t) => daysOverdue(t.due_date) > 0);
 
@@ -169,30 +177,27 @@ function AgencyDashboard() {
     }
   }
 
-  async function loadCharts() {
+  function loadCharts(
+    leads: { how_found_us: string | null; stage: string | null }[] | null,
+    stages: { name: string; stage_order: number | null }[] | null,
+  ) {
     try {
-      // Leads by origin (Tráfego Pago, Orgânico, Prospecção Ativa, etc.)
-      // how_found_us ainda não está em types.ts
-      const { data: leads } = await (supabase as any).from("leads").select("how_found_us").is("deleted_at", null);
+      // Leads por origem (Tráfego Pago, Orgânico, Prospecção Ativa, etc.)
       const sourceCount: Record<string, number> = {};
-      (leads as { how_found_us: string | null }[] | null)?.forEach((lead) => {
+      leads?.forEach((lead) => {
         const source = ORIGEM_LABELS[lead.how_found_us || ""] || "Não informado";
         sourceCount[source] = (sourceCount[source] || 0) + 1;
       });
       setLeadSourceChart(Object.entries(sourceCount).map(([name, value]) => ({ name, value })));
 
       // Funil: quantos leads há em cada etapa (na ordem do funil do tenant, mesmo as vazias)
-      const [{ data: stages }, { data: stageLeads }] = await Promise.all([
-        supabase.from("pipeline_stages").select("name, stage_order").order("stage_order"),
-        supabase.from("leads").select("stage").is("deleted_at", null),
-      ]);
       const counts: Record<string, number> = {};
-      stageLeads?.forEach((l) => {
+      leads?.forEach((l) => {
         const key = (l.stage || "").trim().toLowerCase();
         if (key) counts[key] = (counts[key] || 0) + 1;
       });
       setPipelineChart(
-        (stages ?? []).map((s) => ({ etapa: s.name, quantidade: counts[s.name.trim().toLowerCase()] || 0 }))
+        (stages ?? []).map((st) => ({ etapa: st.name, quantidade: counts[st.name.trim().toLowerCase()] || 0 }))
       );
     } catch (error) {
       console.error("Erro ao carregar gráficos:", error);

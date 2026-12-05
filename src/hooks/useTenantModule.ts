@@ -6,6 +6,8 @@ export type TenantModule = "agency" | "clinic_dental" | "clinic_aesthetics";
 
 // Cache por tenant_id — cada empresa tem seu próprio valor em memória
 const moduleCache = new Map<string, TenantModule>();
+// busca em andamento compartilhada: sidebar, header e páginas montam juntos e antes cada um fazia a sua
+const inflight = new Map<string, Promise<TenantModule>>();
 
 export function useTenantModule() {
   const { profile } = useAuth();
@@ -26,17 +28,22 @@ export function useTenantModule() {
       return;
     }
 
-    supabase
-      .from("tenant_config")
-      .select("module")
-      .eq("subdomain", tenantId)
-      .single()
-      .then(({ data }) => {
+    let p = inflight.get(tenantId);
+    if (!p) {
+      p = Promise.resolve(
+        supabase.from("tenant_config").select("module").eq("subdomain", tenantId).single()
+      ).then(({ data }) => {
         const mod = (data?.module as TenantModule) ?? "agency";
         moduleCache.set(tenantId, mod);
-        setModule(mod);
-        setLoading(false);
+        inflight.delete(tenantId);
+        return mod;
       });
+      inflight.set(tenantId, p);
+    }
+    p.then((mod) => {
+      setModule(mod);
+      setLoading(false);
+    });
   }, [tenantId]);
 
   const isClinic = module === "clinic_dental" || module === "clinic_aesthetics";

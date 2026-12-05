@@ -64,6 +64,7 @@ export default function Leads() {
     metrics,
     fetchLeads,
     fetchMetrics,
+    addLeadToCache,
     updateLead,
     updateLeadStage,
     deleteLead,
@@ -575,7 +576,8 @@ export default function Leads() {
       <NewLeadDialog
         open={showNewLeadDialog}
         onOpenChange={setShowNewLeadDialog}
-        onSuccess={() => {
+        onSuccess={(lead) => {
+          if (lead) addLeadToCache(lead as any);
           fetchLeads();
           fetchMetrics();
         }}

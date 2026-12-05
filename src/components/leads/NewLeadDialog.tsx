@@ -30,6 +30,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Tag, Lead } from "@/types/leads";
 import { Building2, User, Phone, Globe } from "lucide-react";
+import { maskPhoneInput } from "@/lib/format-utils";
 
 const ORIGEM_OPTIONS = [
   { value: "trafego_pago", label: "Tráfego Pago" },
@@ -60,7 +61,7 @@ type FormData = z.infer<typeof formSchema>;
 interface NewLeadDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess: (lead?: Record<string, any>) => void;
   tags: Tag[];
 }
 
@@ -123,7 +124,7 @@ export function NewLeadDialog({ open, onOpenChange, onSuccess, tags }: NewLeadDi
           segment: data.segment || null,
           contact_name: data.contact_name || null,
           position: data.position || null,
-          phone: data.phone,
+          phone: data.phone.replace(/\D/g, ""),
           email: data.email || null,
           website: data.website || null,
           instagram: data.instagram || null,
@@ -134,7 +135,7 @@ export function NewLeadDialog({ open, onOpenChange, onSuccess, tags }: NewLeadDi
           how_found_us: data.how_found_us || null,
           source: "manual",
           status: "novo",
-          stage: selectedStage || "Contato Inicial",
+          stage: selectedStage || pipelineStages[0]?.name || "Contato Inicial",
           created_by: profile.id,
           tenant_id: profile.tenant_id,
         })
@@ -157,7 +158,7 @@ export function NewLeadDialog({ open, onOpenChange, onSuccess, tags }: NewLeadDi
       setSelectedTags([]);
       setPersonType("pj");
       onOpenChange(false);
-      onSuccess();
+      onSuccess(newLead as Record<string, any>);
     } catch (error) {
       console.error("Error creating lead:", error);
       const code = (error as { code?: string } | null)?.code;
@@ -289,7 +290,8 @@ export function NewLeadDialog({ open, onOpenChange, onSuccess, tags }: NewLeadDi
                   <Label htmlFor="phone">Telefone *</Label>
                   <Input
                     id="phone"
-                    {...register("phone")}
+                    {...register("phone", { onChange: (e) => { e.target.value = maskPhoneInput(e.target.value); } })}
+                    inputMode="tel"
                     placeholder="(00) 00000-0000"
                   />
                   {errors.phone && (

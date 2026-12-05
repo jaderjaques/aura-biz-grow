@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatAxisBRL } from "@/lib/format-utils";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useFinancialMetrics, useMrrMovement, useLtvCacMetrics, useRevenueData } from "@/hooks/useReports";
 import { ArrowUp, ArrowDown, Minus } from "lucide-react";
@@ -141,7 +142,7 @@ export function FinancialTab() {
               <LineChart data={revenueData}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
                 <XAxis dataKey="month" />
-                <YAxis tickFormatter={(value) => `R$${value/1000}k`} />
+                <YAxis tickFormatter={formatAxisBRL} />
                 <Tooltip 
                   formatter={(value: number) => [formatCurrency(value), 'MRR']}
                   contentStyle={{ 

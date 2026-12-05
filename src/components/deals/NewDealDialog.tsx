@@ -39,7 +39,7 @@ interface NewDealDialogProps {
   lead?: Lead | null;
 }
 
-export function NewDealDialog({ open, onOpenChange, onSubmit, lead }: NewDealDialogProps) {
+function NewDealDialogInner({ open, onOpenChange, onSubmit, lead }: NewDealDialogProps) {
   const { isAdmin } = useAuth();
   const { leads } = useLeads();
   const { customers } = useCustomers();
@@ -578,4 +578,9 @@ export function NewDealDialog({ open, onOpenChange, onSubmit, lead }: NewDealDia
       />
     </>
   );
+}
+
+// só monta (e só busca leads/clientes/propostas) quando o diálogo está aberto; antes a tela inteira pagava essas consultas ao abrir
+export function NewDealDialog(props: Parameters<typeof NewDealDialogInner>[0]) {
+  return props.open ? <NewDealDialogInner {...props} /> : null;
 }

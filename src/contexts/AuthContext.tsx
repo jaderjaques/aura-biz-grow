@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
@@ -18,6 +18,7 @@ interface Profile {
   totp_verified_at: string | null;
   failed_login_attempts: number;
   locked_until: string | null;
+  is_super_admin?: boolean | null;
   role?: {
     id: string;
     name: string;
@@ -31,6 +32,7 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -66,6 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         totp_verified_at,
         failed_login_attempts,
         locked_until,
+        is_super_admin,
         role:roles(id, name, description)
       `,
       )
@@ -90,46 +93,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  // Uma única busca de perfil na abertura (o listener já dispara INITIAL_SESSION; antes eram duas buscas iguais).
+  // Renovar o token ou refocar a aba não rebusca: só muda de usuário ou login novo.
+  const loadedFor = useRef<string | null>(null);
+
   useEffect(() => {
-    // Set up auth state listener FIRST
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
 
-      // Defer profile fetch with setTimeout to prevent deadlock
       if (session?.user) {
+        if (loadedFor.current === session.user.id && event !== "USER_UPDATED") {
+          setLoading(false);
+          return;
+        }
+        const uid = session.user.id;
+        loadedFor.current = uid;
+        // adiado para não travar o listener do Supabase
         setTimeout(() => {
-          fetchProfile(session.user.id).then((profileData) => {
+          fetchProfile(uid).then((profileData) => {
             if (profileData) {
               setProfile(profileData);
               setIsAdmin(profileData.role?.name === "Administrador");
+            } else {
+              loadedFor.current = null;
             }
             setLoading(false);
           });
         }, 0);
       } else {
+        loadedFor.current = null;
         setProfile(null);
         setIsAdmin(false);
-        setLoading(false);
-      }
-    });
-
-    // THEN check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-
-      if (session?.user) {
-        fetchProfile(session.user.id).then((profileData) => {
-          if (profileData) {
-            setProfile(profileData);
-            setIsAdmin(profileData.role?.name === "Administrador");
-          }
-          setLoading(false);
-        });
-      } else {
         setLoading(false);
       }
     });
@@ -189,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         loading,
         isAdmin,
+        isSuperAdmin: !!profile?.is_super_admin,
         signIn,
         signUp,
         signOut,

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 
 export interface TenantWithStats {
   id: string;
@@ -30,28 +31,9 @@ export interface CreateTenantInput {
   business_segment?: string;
 }
 
+// vem do perfil que o AuthContext já carregou (antes era mais uma consulta a profiles em cada tela)
 export function useSuperAdmin() {
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) {
-        setLoading(false);
-        return;
-      }
-      supabase
-        .from("profiles")
-        .select("is_super_admin")
-        .eq("id", user.id)
-        .single()
-        .then(({ data }) => {
-          setIsSuperAdmin(data?.is_super_admin ?? false);
-          setLoading(false);
-        });
-    });
-  }, []);
-
+  const { isSuperAdmin, loading } = useAuth();
   return { isSuperAdmin, loading };
 }
 

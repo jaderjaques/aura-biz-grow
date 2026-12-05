@@ -2,52 +2,54 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { Loader2 } from "lucide-react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
-import Profile from "./pages/Profile";
-import Settings from "./pages/Settings";
-import Users from "./pages/Users";
-import Leads from "./pages/Leads";
-import Deals from "./pages/Deals";
-import PropostasRouter from "./pages/PropostasRouter";
-import Products from "./pages/Products";
-import Customers from "./pages/Customers";
-import FinancialDashboard from "./pages/FinancialDashboard";
-import Invoices from "./pages/Invoices";
-import Tasks from "./pages/Tasks";
-import Tickets from "./pages/Tickets";
-import Integrations from "./pages/Integrations";
-import Reports from "./pages/Reports";
-import Roles from "./pages/Roles";
-import AuditLogs from "./pages/AuditLogs";
-import AcceptInvite from "./pages/AcceptInvite";
-import Inbox from "./pages/Inbox";
-import Agenda from "./pages/Agenda";
-import WhatsAppConfig from "./pages/WhatsAppConfig";
-import IntegracoesPage from "./pages/Integracoes";
-import GoogleCallbackPage from "./pages/GoogleCallback";
-import PipelineConfig from "./pages/PipelineConfig";
-import Patients from "./pages/Patients";
-import AgendaRouter from "./pages/AgendaRouter";
-import Profissionais from "./pages/Profissionais";
-import Consultorios from "./pages/Consultorios";
-import EmpresaConfig from "./pages/EmpresaConfig";
-import PricingSettings from "./components/settings/PricingSettings";
-import AdminDashboard from "./pages/admin/AdminDashboard";
-import AdminTenants from "./pages/admin/AdminTenants";
-import AdminTenantDetail from "./pages/admin/AdminTenantDetail";
+const Profile = lazy(() => import("./pages/Profile"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Users = lazy(() => import("./pages/Users"));
+const Leads = lazy(() => import("./pages/Leads"));
+const Deals = lazy(() => import("./pages/Deals"));
+const PropostasRouter = lazy(() => import("./pages/PropostasRouter"));
+const Products = lazy(() => import("./pages/Products"));
+const Customers = lazy(() => import("./pages/Customers"));
+const FinancialDashboard = lazy(() => import("./pages/FinancialDashboard"));
+const Invoices = lazy(() => import("./pages/Invoices"));
+const Tasks = lazy(() => import("./pages/Tasks"));
+const Tickets = lazy(() => import("./pages/Tickets"));
+const Integrations = lazy(() => import("./pages/Integrations"));
+const Reports = lazy(() => import("./pages/Reports"));
+const Roles = lazy(() => import("./pages/Roles"));
+const AuditLogs = lazy(() => import("./pages/AuditLogs"));
+const AcceptInvite = lazy(() => import("./pages/AcceptInvite"));
+const Inbox = lazy(() => import("./pages/Inbox"));
+const Agenda = lazy(() => import("./pages/Agenda"));
+const WhatsAppConfig = lazy(() => import("./pages/WhatsAppConfig"));
+const IntegracoesPage = lazy(() => import("./pages/Integracoes"));
+const GoogleCallbackPage = lazy(() => import("./pages/GoogleCallback"));
+const PipelineConfig = lazy(() => import("./pages/PipelineConfig"));
+const Patients = lazy(() => import("./pages/Patients"));
+const AgendaRouter = lazy(() => import("./pages/AgendaRouter"));
+const Profissionais = lazy(() => import("./pages/Profissionais"));
+const Consultorios = lazy(() => import("./pages/Consultorios"));
+const EmpresaConfig = lazy(() => import("./pages/EmpresaConfig"));
+const PricingSettings = lazy(() => import("./components/settings/PricingSettings"));
+const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminTenants = lazy(() => import("./pages/admin/AdminTenants"));
+const AdminTenantDetail = lazy(() => import("./pages/admin/AdminTenantDetail"));
 import { SuperAdminRoute } from "./components/admin/SuperAdminRoute";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 0,             // dados sempre considerados desatualizados
-      refetchOnWindowFocus: true, // rebusca ao focar a janela/aba
-      refetchOnMount: true,     // rebusca ao montar o componente
+      staleTime: 30_000,        // 30s: navegar entre telas não refaz toda consulta (mutações invalidam o que mudou)
+      refetchOnWindowFocus: true, // rebusca ao focar a aba, só se já passou do staleTime
+      refetchOnMount: true,
       retry: 1,
     },
   },
@@ -60,6 +62,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <AuthProvider>
+          <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>}>
           <Routes>
             {/* Public routes */}
             <Route path="/login" element={<Login />} />
@@ -318,6 +321,7 @@ const App = () => (
             {/* Catch-all */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>

@@ -127,6 +127,16 @@ export function useLeads() {
     queryClient.invalidateQueries({ queryKey: LEADS_KEY });
   }, [queryClient]);
 
+  // lead recém-criado entra no kanban na hora; a busca completa (com joins e tags) confirma em seguida
+  const addLeadToCache = useCallback((lead: Partial<Lead>) => {
+    if (!lead?.id) return;
+    (['quick', 'full'] as const).forEach((k) =>
+      queryClient.setQueryData<Partial<Lead>[] | undefined>([...LEADS_KEY, k], (old) =>
+        old && !old.some((l) => l.id === lead.id) ? [{ tags: [], ...lead }, ...old] : old
+      )
+    );
+  }, [queryClient]);
+
   const fetchMetrics = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: [...LEADS_KEY, 'metrics'] });
   }, [queryClient]);
@@ -155,20 +165,21 @@ export function useLeads() {
           assigned_at:     leadData.assigned_at      as string | undefined,
           source:          (leadData.source   as string) || 'manual',
           status:          (leadData.status   as string) || 'novo',
-          stage:           (leadData.stage    as string) || 'Contato Inicial',
+          stage:           (leadData.stage    as string) || (stages[0]?.name ?? 'Contato Inicial'),
           created_by:      profile.id,
           tenant_id:       profile.tenant_id,
         })
         .select().single();
       if (error) throw error;
       toast({ title: 'Lead criado!', description: `${leadData.company_name} foi adicionado ao funil.` });
+      addLeadToCache(data as Partial<Lead>);
       invalidate();
       return data;
     } catch (error: unknown) {
       toast({ title: 'Erro ao criar lead', description: error instanceof Error ? error.message : 'Erro desconhecido', variant: 'destructive' });
       return null;
     }
-  }, [user, toast, invalidate]);
+  }, [user, toast, invalidate, stages, addLeadToCache]);
 
   // ── Atualizar ────────────────────────────────────────────────────────────
   const updateLead = useCallback(async (id: string, updates: Record<string, unknown>) => {
@@ -308,7 +319,7 @@ export function useLeads() {
 
   return {
     leads, stages, tags, loading, metrics,
-    fetchLeads, fetchMetrics,
+    fetchLeads, fetchMetrics, addLeadToCache,
     createLead, updateLead, updateLeadStage, deleteLead,
     addTagToLead, removeTagFromLead, markAsViewed, importLeads,
   };

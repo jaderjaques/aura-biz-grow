@@ -127,6 +127,28 @@ export function AgendamentoForm({ appointment, prefill, onClose }: AgendamentoFo
         ...(!isEdit && prefill?.customer_id ? { customer_id: prefill.customer_id } : {}),
       };
 
+      // mesmo horário não pode ter dois agendamentos (a Mavie e a Agenda marcam na mesma grade)
+      if (payload.status !== "cancelled" && payload.status !== "no_show") {
+        const start = new Date(payload.scheduled_for).getTime();
+        const end = start + (Number(payload.duration_minutes) || 45) * 60_000;
+        const { data: near } = await supabase
+          .from("appointments")
+          .select("id, client_name, scheduled_for, duration_minutes, status, assigned_to")
+          .gte("scheduled_for", new Date(start - 8 * 3_600_000).toISOString())
+          .lt("scheduled_for", new Date(end).toISOString())
+          .not("status", "in", "(cancelled,no_show)");
+        const clash = (near || []).find((o: any) => {
+          if (isEdit && o.id === appointment.id) return false;
+          if (payload.assigned_to && o.assigned_to && o.assigned_to !== payload.assigned_to) return false;
+          const os = new Date(o.scheduled_for).getTime();
+          return os < end && os + (o.duration_minutes || 45) * 60_000 > start;
+        });
+        if (clash) {
+          const hh = new Date(clash.scheduled_for).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+          throw new Error(`Já existe agendamento nesse horário: ${clash.client_name || "sem nome"} às ${hh}.`);
+        }
+      }
+
       let appointmentId: string;
 
       if (isEdit) {
@@ -186,8 +208,8 @@ export function AgendamentoForm({ appointment, prefill, onClose }: AgendamentoFo
 
       onClose();
     },
-    onError: () => {
-      toast.error("Erro ao salvar agendamento");
+    onError: (e: unknown) => {
+      toast.error(e instanceof Error && e.message.startsWith("Já existe") ? e.message : "Erro ao salvar agendamento");
     },
   });
 

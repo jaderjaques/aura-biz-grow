@@ -129,6 +129,12 @@
     @apply border-border;
   }
 
+  /* rolagem horizontal é proibida em qualquer tela */
+  html, body, #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;

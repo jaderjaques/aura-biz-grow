@@ -106,7 +106,7 @@ export function TasksKanban({ tasks, onOpenTask, onCompleteTask }: TasksKanbanPr
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-4 overflow-x-auto pb-4">
+      <div className="grid gap-4 pb-4 grid-cols-1 md:grid-cols-3">
         {COLUMNS.filter((c) => c.id !== "cancelled").map((column) => (
           <KanbanColumn
             key={column.id}

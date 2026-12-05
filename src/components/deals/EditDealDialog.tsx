@@ -28,7 +28,7 @@ interface EditDealDialogProps {
   onSuccess: () => void;
 }
 
-export function EditDealDialog({ deal, open, onOpenChange, onSuccess }: EditDealDialogProps) {
+function EditDealDialogInner({ deal, open, onOpenChange, onSuccess }: EditDealDialogProps) {
   const { updateDeal } = useDeals();
   const { leads } = useLeads();
   const [loading, setLoading] = useState(false);
@@ -211,4 +211,9 @@ export function EditDealDialog({ deal, open, onOpenChange, onSuccess }: EditDeal
       </DialogContent>
     </Dialog>
   );
+}
+
+// só monta (e só busca leads/clientes/propostas) quando o diálogo está aberto; antes a tela inteira pagava essas consultas ao abrir
+export function EditDealDialog(props: Parameters<typeof EditDealDialogInner>[0]) {
+  return props.open ? <EditDealDialogInner {...props} /> : null;
 }

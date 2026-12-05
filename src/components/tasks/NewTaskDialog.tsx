@@ -27,6 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { TaskPriority } from "@/types/tasks";
+import { useToast } from "@/hooks/use-toast";
 
 interface NewTaskDialogProps {
   open: boolean;
@@ -36,7 +37,7 @@ interface NewTaskDialogProps {
   defaultDealId?: string;
 }
 
-export function NewTaskDialog({
+function NewTaskDialogInner({
   open,
   onOpenChange,
   defaultLeadId,
@@ -48,6 +49,7 @@ export function NewTaskDialog({
   const { customers } = useCustomers();
   const { deals } = useDeals();
   const { user } = useAuth();
+  const { toast } = useToast();
 
   const { data: users = [] } = useQuery({
     queryKey: ["users-list"],
@@ -80,6 +82,13 @@ export function NewTaskDialog({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    // escolheu "Lead/Cliente/Proposta" mas não selecionou qual: antes salvava a tarefa sem vínculo, em silêncio
+    const rel = formData.relation_type;
+    if ((rel === "lead" && !formData.lead_id) || (rel === "customer" && !formData.customer_id) || (rel === "deal" && !formData.deal_id)) {
+      toast({ title: "Selecione a quem a tarefa se relaciona", description: "Escolha na lista ou volte para \"Nenhum\".", variant: "destructive" });
+      return;
+    }
 
     await createTask.mutateAsync({
       title: formData.title,
@@ -343,4 +352,9 @@ export function NewTaskDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+// só monta (e só busca leads/clientes/propostas) quando o diálogo está aberto; antes a tela inteira pagava essas consultas ao abrir
+export function NewTaskDialog(props: Parameters<typeof NewTaskDialogInner>[0]) {
+  return props.open ? <NewTaskDialogInner {...props} /> : null;
 }

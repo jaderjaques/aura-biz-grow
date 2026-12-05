@@ -45,7 +45,7 @@ interface InvoiceFormData {
   is_recurring: boolean;
 }
 
-export function NewInvoiceDialog({
+function NewInvoiceDialogInner({
   open,
   onOpenChange,
   preselectedCustomerId,
@@ -337,4 +337,9 @@ export function NewInvoiceDialog({
       </DialogContent>
     </Dialog>
   );
+}
+
+// só monta (e só busca leads/clientes/propostas) quando o diálogo está aberto; antes a tela inteira pagava essas consultas ao abrir
+export function NewInvoiceDialog(props: Parameters<typeof NewInvoiceDialogInner>[0]) {
+  return props.open ? <NewInvoiceDialogInner {...props} /> : null;
 }

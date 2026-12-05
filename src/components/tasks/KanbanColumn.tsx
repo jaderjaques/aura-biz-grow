@@ -15,11 +15,11 @@ export function KanbanColumn({ id, title, color, count, children }: KanbanColumn
   const { setNodeRef, isOver } = useDroppable({ id });
 
   return (
-    <div className="flex-shrink-0 w-80">
+    <div className="min-w-0">
       <Card
         ref={setNodeRef}
         className={cn(
-          "h-full min-h-[500px] transition-colors",
+          "h-full min-h-[240px] md:min-h-[500px] transition-colors",
           isOver && "ring-2 ring-primary bg-muted/50"
         )}
       >

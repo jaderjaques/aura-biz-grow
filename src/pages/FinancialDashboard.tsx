@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { formatAxisBRL } from "@/lib/format-utils";
 import { format, startOfMonth, endOfMonth, subMonths } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { parseDateOnly } from "@/lib/date-utils";
@@ -546,7 +547,7 @@ export default function FinancialDashboard() {
                       <BarChart data={cashflowChart}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="month" />
-                        <YAxis />
+                        <YAxis width={72} tickFormatter={formatAxisBRL} />
                         <Tooltip
                           formatter={(value: number) => formatCurrency(value)}
                           labelStyle={{ color: "#000" }}
@@ -580,7 +581,7 @@ export default function FinancialDashboard() {
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="month" />
-                        <YAxis />
+                        <YAxis width={72} tickFormatter={formatAxisBRL} />
                         <Tooltip
                           formatter={(value: number) => formatCurrency(value)}
                           labelStyle={{ color: "#000" }}
@@ -654,7 +655,7 @@ export default function FinancialDashboard() {
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis dataKey="month" />
-                        <YAxis />
+                        <YAxis width={72} tickFormatter={formatAxisBRL} />
                         <Tooltip
                           formatter={(value: number) => formatCurrency(value)}
                           labelStyle={{ color: "#000" }}

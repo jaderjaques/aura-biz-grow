@@ -25,7 +25,7 @@ interface NewTicketDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function NewTicketDialog({ open, onOpenChange }: NewTicketDialogProps) {
+function NewTicketDialogInner({ open, onOpenChange }: NewTicketDialogProps) {
   const { categories, createTicket } = useTickets();
   const { customers } = useCustomers();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -164,4 +164,9 @@ export function NewTicketDialog({ open, onOpenChange }: NewTicketDialogProps) {
       </DialogContent>
     </Dialog>
   );
+}
+
+// só monta (e só busca leads/clientes/propostas) quando o diálogo está aberto; antes a tela inteira pagava essas consultas ao abrir
+export function NewTicketDialog(props: Parameters<typeof NewTicketDialogInner>[0]) {
+  return props.open ? <NewTicketDialogInner {...props} /> : null;
 }

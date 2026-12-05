@@ -162,7 +162,7 @@ function KanbanColumn({ stage, leads, onOpenLead }: KanbanColumnProps) {
     <div 
       ref={setNodeRef}
       className={cn(
-        "flex flex-col min-w-[280px] max-w-[280px] h-full transition-all",
+        "flex flex-col min-w-0 h-[420px] transition-all",
         isOver && "ring-2 ring-primary ring-offset-2 rounded-lg"
       )}
     >
@@ -220,9 +220,13 @@ export function LeadsKanban({ leads, stages, onOpenLead, onMoveStage }: LeadsKan
     })
   );
 
+  // lead com etapa que não existe mais (ou vazia) aparece na primeira coluna, nunca some do funil
+  const norm = (v?: string | null) => (v || "").trim().toLowerCase();
+  const knownStages = new Set(stages.map((s) => norm(s.name)));
   const getLeadsByStage = (stageName: string) => {
-    return leads.filter((lead) => 
-      lead.stage?.trim().toLowerCase() === stageName.trim().toLowerCase()
+    const isFirst = norm(stages[0]?.name) === norm(stageName);
+    return leads.filter((lead) =>
+      norm(lead.stage) === norm(stageName) || (isFirst && !knownStages.has(norm(lead.stage)))
     );
   };
 
@@ -278,7 +282,7 @@ export function LeadsKanban({ leads, stages, onOpenLead, onMoveStage }: LeadsKan
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-4 overflow-x-auto pb-4 h-[calc(100vh-320px)]">
+      <div className="grid gap-4 pb-4 grid-cols-[repeat(auto-fill,minmax(min(100%,240px),1fr))]">
         {stages.map((stage) => (
           <KanbanColumn
             key={stage.id}
